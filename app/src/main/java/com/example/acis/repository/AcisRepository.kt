@@ -13,12 +13,14 @@ import com.example.acis.data.Perfil
 import com.example.acis.data.Prioridad
 import com.example.acis.data.SessionStore
 import com.example.acis.data.remote.ApiClient
+import com.example.acis.data.remote.AsignarRequest
 import com.example.acis.data.remote.CheckInRequest
 import com.example.acis.data.remote.CrearOrdenRequest
 import com.example.acis.data.remote.LoginRequest
 import com.example.acis.data.remote.MotivoRequest
 import com.example.acis.data.remote.OrdenDto
 import com.example.acis.data.remote.RegistroRequest
+import com.example.acis.data.remote.SolicitudRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -143,6 +145,43 @@ class AcisRepository {
         }
 
     /**
+     * Obtiene todas las OT desde la API (para Planificador o Cliente).
+     */
+    suspend fun todasLasOrdenesApi(): Result<Pair<List<OrdenTrabajo>, String>> =
+        withContext(Dispatchers.IO) {
+            val autorizacion = SessionStore.authorization()
+            val listaApi = mutableListOf<OrdenTrabajo>()
+            val fuenteTexto = "Conectado a la API · ${SessionStore.baseUrl}"
+
+            if (SessionStore.modoApi && autorizacion != null) {
+                try {
+                    val dtos = ApiClient.api().ordenes(autorizacion)
+                    dtos.forEach { dto -> idsPorCodigo[codigoDe(dto)] = dto.id }
+                    listaApi.addAll(dtos.map(::mapOrden))
+                    ordenesApi.clear()
+                    dtos.map(::mapOrden).forEach { ordenesApi[it.id] = it }
+                } catch (e: Exception) {
+                    SessionStore.ultimoError = "${e.javaClass.simpleName}: ${e.message}"
+                    SessionStore.modoApi = false
+                    ordenesApi.clear()
+                }
+            }
+
+            val demo = DatosDemo.ordenes.toList()
+            val combinadas = (listaApi + demo).distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            combinadas.forEach { ordenesApi[it.id] = it }
+
+            val fuenteFinal = if (SessionStore.modoApi && autorizacion != null) {
+                fuenteTexto
+            } else {
+                val detalle = SessionStore.ultimoError?.let { " · $it" } ?: ""
+                "Modo demostración (API no disponible)$detalle"
+            }
+
+            Result.success(combinadas to fuenteFinal)
+        }
+
+    /**
      * Búsqueda por código. Busca primero en memoria (incluyendo OT locales recién creadas) o en la API.
      */
     fun ordenPorId(id: String): OrdenTrabajo? =
@@ -198,6 +237,54 @@ class AcisRepository {
             idsPorCodigo[codigo] = dto.id
             val orden = mapOrden(dto)
             ordenesApi[codigo] = orden
+            Result.success(orden)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun solicitarMantencion(
+        equipoId: Long,
+        descripcion: String
+    ): Result<OrdenTrabajo> = withContext(Dispatchers.IO) {
+        val auth = SessionStore.authorization()
+        if (!SessionStore.modoApi || auth == null) {
+            return@withContext Result.failure(Exception("Sin sesión con la API"))
+        }
+        try {
+            val dto = ApiClient.api().solicitarMantencion(
+                auth,
+                SolicitudRequest(equipoId = equipoId, descripcion = descripcion)
+            )
+            val codigo = codigoDe(dto)
+            idsPorCodigo[codigo] = dto.id
+            val orden = mapOrden(dto)
+            ordenesApi[codigo] = orden
+            Result.success(orden)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun asignarOt(
+        codigo: String,
+        tecnicoId: Long
+    ): Result<OrdenTrabajo> = withContext(Dispatchers.IO) {
+        val auth = SessionStore.authorization()
+        val id = idsPorCodigo[codigo]
+        if (!SessionStore.modoApi || auth == null || id == null) {
+            return@withContext Result.failure(Exception("Sin sesión con la API o la OT no existe"))
+        }
+        try {
+            val dto = ApiClient.api().asignacion(
+                auth,
+                id,
+                AsignarRequest(tecnicoId = tecnicoId)
+            )
+            val cod = codigoDe(dto)
+            idsPorCodigo[cod] = dto.id
+            val orden = mapOrden(dto)
+            ordenesApi[cod] = orden
             Result.success(orden)
         } catch (e: Exception) {
             Result.failure(e)

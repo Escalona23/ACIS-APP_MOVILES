@@ -1,15 +1,18 @@
 package com.example.acis.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.acis.data.Conformidad
 import com.example.acis.data.DatosDemo
 import com.example.acis.data.Equipo
 import com.example.acis.data.EstadoOt
 import com.example.acis.data.OrdenTrabajo
+import com.example.acis.repository.AcisRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class ClienteUiState(
     val clienteNombre: String = DatosDemo.clienteActual,
@@ -31,18 +34,34 @@ data class ClienteUiState(
 }
 
 class ClienteViewModel : ViewModel() {
+    private val repositorio = AcisRepository()
     private val _uiState = MutableStateFlow(ClienteUiState())
     val uiState: StateFlow<ClienteUiState> = _uiState.asStateFlow()
 
     fun cargar() {
-        val lista = DatosDemo.ordenes
-            .filter { it.cliente == DatosDemo.clienteActual && it.local == DatosDemo.localActual }
-            .sortedWith(
-                compareByDescending<OrdenTrabajo> {
-                    it.estado == EstadoOt.CERRADA && it.conformidad == Conformidad.SIN_REVISAR
-                }.thenBy { it.estado == EstadoOt.CERRADA }
-            )
-        _uiState.update { it.copy(clienteNombre = DatosDemo.clienteActual, localNombre = DatosDemo.localActual, misOt = lista) }
+        viewModelScope.launch {
+            repositorio.todasLasOrdenesApi()
+                .onSuccess { (listaCompleta, _) ->
+                    val lista = listaCompleta
+                        .filter { it.cliente == DatosDemo.clienteActual && it.local == DatosDemo.localActual }
+                        .sortedWith(
+                            compareByDescending<OrdenTrabajo> {
+                                it.estado == EstadoOt.CERRADA && it.conformidad == Conformidad.SIN_REVISAR
+                            }.thenBy { it.estado == EstadoOt.CERRADA }
+                        )
+                    _uiState.update { it.copy(clienteNombre = DatosDemo.clienteActual, localNombre = DatosDemo.localActual, misOt = lista) }
+                }
+                .onFailure {
+                    val lista = DatosDemo.ordenes
+                        .filter { it.cliente == DatosDemo.clienteActual && it.local == DatosDemo.localActual }
+                        .sortedWith(
+                            compareByDescending<OrdenTrabajo> {
+                                it.estado == EstadoOt.CERRADA && it.conformidad == Conformidad.SIN_REVISAR
+                            }.thenBy { it.estado == EstadoOt.CERRADA }
+                        )
+                    _uiState.update { it.copy(clienteNombre = DatosDemo.clienteActual, localNombre = DatosDemo.localActual, misOt = lista) }
+                }
+        }
     }
 
     fun alternarExpandida(id: String) {
@@ -55,9 +74,19 @@ class ClienteViewModel : ViewModel() {
     fun cerrarSolicitud() = _uiState.update { it.copy(mostrarSolicitud = false) }
 
     fun enviarSolicitud(equipo: Equipo, descripcion: String) {
-        DatosDemo.solicitarMantencion(equipo, descripcion.trim())
-        _uiState.update { it.copy(mostrarSolicitud = false, mensaje = "Solicitud enviada al planificador.") }
-        cargar()
+        viewModelScope.launch {
+            if (repositorio.usaApi()) {
+                val res = repositorio.solicitarMantencion(equipo.id, descripcion.trim())
+                if (res.isSuccess) {
+                    _uiState.update { it.copy(mostrarSolicitud = false, mensaje = "Solicitud enviada al planificador.") }
+                    cargar()
+                    return@launch
+                }
+            }
+            DatosDemo.solicitarMantencion(equipo, descripcion.trim())
+            _uiState.update { it.copy(mostrarSolicitud = false, mensaje = "Solicitud enviada al planificador.") }
+            cargar()
+        }
     }
 
     fun aprobar(id: String) {

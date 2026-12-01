@@ -93,3 +93,14 @@ data class RegistroRequest(
 data class MotivoRequest(
     val motivo: String
 )
+
+/** PUT /ordenes/{id}/asignacion */
+data class AsignarRequest(
+    val tecnicoId: Long
+)
+
+/** POST /ordenes/solicitud */
+data class SolicitudRequest(
+    val equipoId: Long,
+    val descripcion: String
+)

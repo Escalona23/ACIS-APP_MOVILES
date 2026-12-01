@@ -7,6 +7,7 @@ import com.example.acis.data.DiaAgenda
 import com.example.acis.data.EstadoOt
 import com.example.acis.data.OrdenTrabajo
 import com.example.acis.data.remote.OpenMeteoClient
+import com.example.acis.repository.AcisRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ data class PanelOtUiState(
 }
 
 class PanelOtViewModel : ViewModel() {
+    private val repositorio = AcisRepository()
     private val _uiState = MutableStateFlow(PanelOtUiState())
     val uiState: StateFlow<PanelOtUiState> = _uiState.asStateFlow()
 
@@ -49,7 +51,15 @@ class PanelOtViewModel : ViewModel() {
     }
 
     fun cargar() {
-        _uiState.update { it.copy(ordenes = DatosDemo.ordenes.toList()) }
+        viewModelScope.launch {
+            repositorio.todasLasOrdenesApi()
+                .onSuccess { (lista, _) ->
+                    _uiState.update { it.copy(ordenes = lista) }
+                }
+                .onFailure {
+                    _uiState.update { it.copy(ordenes = DatosDemo.ordenes.toList()) }
+                }
+        }
     }
 
     fun setVerPorTecnico(valor: Boolean) = _uiState.update { it.copy(verPorTecnico = valor) }

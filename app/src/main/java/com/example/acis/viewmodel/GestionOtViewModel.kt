@@ -159,6 +159,15 @@ class GestionOtViewModel : ViewModel() {
                 }
                 else -> {
                     if (nombreTecnico != null) {
+                        val tecnicoObj = DatosDemo.tecnicos.firstOrNull { it.nombre == nombreTecnico }
+                        if (repositorio.usaApi() && tecnicoObj != null) {
+                            val res = repositorio.asignarOt(s.otId, tecnicoObj.id)
+                            if (res.isFailure) {
+                                val err = res.exceptionOrNull()?.message ?: "Error al asignar"
+                                _uiState.update { it.copy(intentoGuardar = true, confirmacion = "Error al asignar en MySQL: $err") }
+                                return@launch
+                            }
+                        }
                         DatosDemo.asignar(s.otId, nombreTecnico)
                         if (s.modo == "reasignar") {
                             "OT reasignada a $nombreTecnico. El técnico anterior dejó de verla en su listado."

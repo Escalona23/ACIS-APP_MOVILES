@@ -17,7 +17,7 @@ object SessionStore {
     private const val BASE_URL = "base_url"
 
     /** URL que usa la app si el usuario no configura otra. */
-    const val BASE_URL_DEFAULT = "http://10.0.2.2:8080/api/"
+    const val BASE_URL_DEFAULT = "http://10.0.2.2:8081/api/"
 
     private lateinit var prefs: SharedPreferences
 

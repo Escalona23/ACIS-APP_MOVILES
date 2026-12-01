@@ -84,6 +84,20 @@ interface ApiService {
         @Body body: CrearOrdenRequest
     ): OrdenDto
 
+    @PUT("ordenes/{id}/asignacion")
+    suspend fun asignacion(
+        @Header("Authorization") authorization: String,
+        @Path("id") id: Long,
+        @Body body: AsignarRequest
+    ): OrdenDto
+
+    // ---------------- Cliente (escritura) ----------------
+    @POST("ordenes/solicitud")
+    suspend fun solicitarMantencion(
+        @Header("Authorization") authorization: String,
+        @Body body: SolicitudRequest
+    ): OrdenDto
+
     // ---------------- Técnico en terreno (escritura) ----------------
     @POST("ordenes/{id}/aceptar")
     suspend fun aceptar(

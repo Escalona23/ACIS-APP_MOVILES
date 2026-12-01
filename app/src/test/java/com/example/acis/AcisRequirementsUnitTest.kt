@@ -86,8 +86,21 @@ class AcisRequirementsUnitTest {
 
     @Test
     fun hu15_hu16_aceptarYRechazarOt_esCorrecta() {
-        // HU-15: Aceptar OT
-        val ot = DatosDemo.ordenes.first()
+        val cliente = DatosDemo.clientes.first()
+        val local = cliente.locales.first()
+        val equipo = local.equipos.first()
+        val dia = DatosDemo.dias.first()
+
+        val ot = DatosDemo.crearOrden(
+            cliente = cliente,
+            local = local,
+            equipo = equipo,
+            tipo = "Preventiva",
+            prioridad = Prioridad.ALTA,
+            dia = dia,
+            tecnico = "Carlos Muñoz",
+            descripcion = "Prueba Aceptar/Rechazar"
+        )
         val idOt = ot.id
         DatosDemo.aceptar(idOt)
         val otAceptada = DatosDemo.ordenPorId(idOt)
@@ -103,8 +116,21 @@ class AcisRequirementsUnitTest {
 
     @Test
     fun hu23_reportarImprevisto_esCorrecta() {
-        // HU-23: Reportar un imprevisto
-        val ot = DatosDemo.ordenes.last()
+        val cliente = DatosDemo.clientes.first()
+        val local = cliente.locales.first()
+        val equipo = local.equipos.first()
+        val dia = DatosDemo.dias.first()
+
+        val ot = DatosDemo.crearOrden(
+            cliente = cliente,
+            local = local,
+            equipo = equipo,
+            tipo = "Correctiva",
+            prioridad = Prioridad.ALTA,
+            dia = dia,
+            tecnico = "Carlos Muñoz",
+            descripcion = "Prueba Imprevisto"
+        )
         val idOt = ot.id
         DatosDemo.reportarImprevisto(idOt, "Cliente ausente en el local")
         val otImprevisto = DatosDemo.ordenPorId(idOt)
