@@ -45,7 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.acis.data.DatosDemo
 import com.example.acis.data.Perfil
-import com.example.acis.data.SessionStore
+import com.example.acis.data.config.SessionStore
 import com.example.acis.viewmodel.LoginViewModel
 
 /**

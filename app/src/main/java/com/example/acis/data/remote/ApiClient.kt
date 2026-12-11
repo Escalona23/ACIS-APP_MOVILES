@@ -1,6 +1,6 @@
 package com.example.acis.data.remote
 
-import com.example.acis.data.SessionStore
+import com.example.acis.data.config.SessionStore
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit

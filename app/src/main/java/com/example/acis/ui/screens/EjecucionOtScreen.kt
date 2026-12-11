@@ -120,9 +120,12 @@ fun EjecucionOtScreen(
         bottomBar = {
             if (ot != null && ot.estado != EstadoOt.CERRADA) {
                 BarraAccionesEjecucion(
+                    pasoActual = state.paso,
                     habilitado = !state.enviando,
-                    onImprevisto = { vm.abrirImprevisto() },
-                    onCerrar = { vm.cerrarOt(reg) }
+                    onAnterior = { vm.retrocederPaso() },
+                    onSiguiente = { vm.avanzarPaso(reg) },
+                    onCerrar = { vm.cerrarOt(reg) },
+                    onImprevisto = { vm.abrirImprevisto() }
                 )
             }
         },
@@ -143,7 +146,7 @@ fun EjecucionOtScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            IndicadorPasos(state.paso) { vm.setPaso(it) }
+            IndicadorPasos(state.paso) { vm.intentarCambiarPaso(reg, it) }
             SelectorSinConexion()
             AvisoConexion()
             if (state.enviando) {
@@ -162,10 +165,10 @@ fun EjecucionOtScreen(
                 )
             }
             when (state.paso) {
-                0 -> PasoCheckIn(ot, reg, onGuardarCheckIn = { vm.guardarCheckIn(reg) }, onGuardarCheckOut = { vm.guardarCheckOut(reg) })
+                0 -> PasoCheckIn(ot, reg, onGuardarCheckIn = { vm.guardarCheckIn(reg) })
                 1 -> PasoDiagnostico(ot, reg)
                 2 -> PasoEvidencia(reg)
-                3 -> PasoCierre(ot, reg, state.errorCierre)
+                3 -> PasoCierre(ot, reg, state.errorCierre, onGuardarCheckOut = { vm.guardarCheckOut(reg) })
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -243,8 +246,7 @@ private fun IndicadorPasos(actual: Int, onSeleccion: (Int) -> Unit) {
 private fun PasoCheckIn(
     ot: OrdenTrabajo,
     reg: RegistroEjecucion,
-    onGuardarCheckIn: () -> Unit,
-    onGuardarCheckOut: () -> Unit
+    onGuardarCheckIn: () -> Unit
 ) {
     val context = LocalContext.current
     val permisoUbicacion = Manifest.permission.ACCESS_FINE_LOCATION
@@ -274,7 +276,7 @@ private fun PasoCheckIn(
 
     Card(modifier = Modifier.fillMaxWidth().animateContentSize()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TituloSeccion("1. Registro de la visita")
+            TituloSeccion("1. Registro de la visita (Check-in)")
             FilaDato("Cliente", "${ot.cliente} · ${ot.local}")
             FilaDato("Equipo", ot.equipo)
 
@@ -320,17 +322,6 @@ private fun PasoCheckIn(
             } else {
                 FilaDato("Check-in", reg.checkInTexto)
                 FilaDato("Ubicación registrada", "Autorizada en el check-in (permiso en tiempo de ejecución)")
-            }
-
-            if (reg.checkInTexto.isNotBlank() && reg.checkOutTexto.isBlank()) {
-                OutlinedButton(
-                    onClick = onGuardarCheckOut,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Marcar check-out (salida)") }
-            }
-            if (reg.checkOutTexto.isNotBlank()) {
-                FilaDato("Check-out", reg.checkOutTexto)
-                FilaDato("Tiempo de atención", minutosATexto(reg.tiempoAtencionMin ?: 0))
             }
         }
     }
@@ -507,7 +498,12 @@ private fun FotosSimuladas(titulo: String, fotos: MutableList<String>) {
 // Paso 4: cierre
 // ---------------------------------------------------------------------
 @Composable
-private fun PasoCierre(ot: OrdenTrabajo, reg: RegistroEjecucion, errorCierre: String?) {
+private fun PasoCierre(
+    ot: OrdenTrabajo,
+    reg: RegistroEjecucion,
+    errorCierre: String?,
+    onGuardarCheckOut: () -> Unit
+) {
     val incompleto = !reg.ubicacionAutorizada ||
             reg.checkInTexto.isBlank() || reg.checkOutTexto.isBlank() ||
             reg.diagnostico.isBlank() || reg.actividades.isEmpty() ||
@@ -518,21 +514,41 @@ private fun PasoCierre(ot: OrdenTrabajo, reg: RegistroEjecucion, errorCierre: St
         colors = if (incompleto) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         else CardDefaults.cardColors()
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TituloSeccion("4. Cierre de la OT")
-            FilaDato("Check-in", if (reg.checkInTexto.isBlank()) "Falta" else reg.checkInTexto)
-            FilaDato("Check-out", if (reg.checkOutTexto.isBlank()) "Falta" else reg.checkOutTexto)
-            FilaDato("Tiempo de atención", reg.tiempoAtencionMin?.let { minutosATexto(it) } ?: "Falta check-out")
-            FilaDato("Diagnóstico", if (reg.diagnostico.isBlank()) "Falta" else "Completo")
-            FilaDato("Actividades", if (reg.actividades.isEmpty()) "Falta" else "${reg.actividades.size} registradas")
-            FilaDato("Materiales", if (reg.materiales.isEmpty()) "Falta" else "${reg.materiales.size} registrados")
-            FilaDato("Fotos antes / después", "${reg.fotosAntes.size} / ${reg.fotosDespues.size}")
+
+            FilaDato("Check-in", if (reg.checkInTexto.isBlank()) "Falta (paso 1)" else reg.checkInTexto)
+
+            if (reg.checkInTexto.isNotBlank() && reg.checkOutTexto.isBlank()) {
+                BannerAlerta(
+                    icono = "⏱️",
+                    titulo = "Registro de salida (Check-out)",
+                    mensaje = "Marca el check-out para registrar la hora final de salida y calcular el tiempo de atención.",
+                    tipo = TipoBanner.INFO
+                )
+                Button(
+                    onClick = onGuardarCheckOut,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Marcar check-out (salida)")
+                }
+            } else if (reg.checkOutTexto.isNotBlank()) {
+                FilaDato("Check-out", reg.checkOutTexto)
+                FilaDato("Tiempo de atención", minutosATexto(reg.tiempoAtencionMin ?: 0))
+            } else {
+                FilaDato("Check-out", "Falta (primero debes hacer check-in en el paso 1)")
+            }
+
+            FilaDato("Diagnóstico", if (reg.diagnostico.isBlank()) "Falta (paso 2)" else "Completo")
+            FilaDato("Actividades", if (reg.actividades.isEmpty()) "Falta (paso 3)" else "${reg.actividades.size} registradas")
+            FilaDato("Materiales", if (reg.materiales.isEmpty()) "Falta (paso 3)" else "${reg.materiales.size} registrados")
+            FilaDato("Fotos antes / después", if (reg.fotosAntes.isEmpty() || reg.fotosDespues.isEmpty()) "Falta (paso 3)" else "${reg.fotosAntes.size} / ${reg.fotosDespues.size}")
 
             if (incompleto) {
                 BannerAlerta(
                     icono = "⚠️",
                     titulo = "Faltan datos obligatorios",
-                    mensaje = "Completa los pasos anteriores antes de cerrar la OT.",
+                    mensaje = "Completa todos los pasos anteriores y marca el Check-out antes de cerrar la OT.",
                     tipo = TipoBanner.AVISO
                 )
             } else {
@@ -553,23 +569,56 @@ private fun PasoCierre(ot: OrdenTrabajo, reg: RegistroEjecucion, errorCierre: St
 
 @Composable
 private fun BarraAccionesEjecucion(
+    pasoActual: Int,
     habilitado: Boolean,
-    onImprevisto: () -> Unit,
-    onCerrar: () -> Unit
+    onAnterior: () -> Unit,
+    onSiguiente: () -> Unit,
+    onCerrar: () -> Unit,
+    onImprevisto: () -> Unit
 ) {
     Surface(shadowElevation = 8.dp) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onImprevisto, enabled = habilitado, modifier = Modifier.weight(1f)) {
-                Text("Imprevisto")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onAnterior,
+                    enabled = habilitado && pasoActual > 0,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Anterior")
+                }
+                if (pasoActual < 3) {
+                    Button(
+                        onClick = onSiguiente,
+                        enabled = habilitado,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Siguiente")
+                    }
+                } else {
+                    Button(
+                        onClick = onCerrar,
+                        enabled = habilitado,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Cerrar OT")
+                    }
+                }
             }
-            Button(onClick = onCerrar, enabled = habilitado, modifier = Modifier.weight(1f)) {
-                Text("Cerrar OT")
+            TextButton(
+                onClick = onImprevisto,
+                enabled = habilitado,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Reportar imprevisto", color = MaterialTheme.colorScheme.error)
             }
         }
     }

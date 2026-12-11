@@ -68,6 +68,54 @@ class EjecucionOtViewModel : ViewModel() {
 
     fun setPaso(paso: Int) = _uiState.update { it.copy(paso = paso) }
 
+    fun validarPasoActual(reg: RegistroEjecucion, paso: Int): String? {
+        return when (paso) {
+            0 -> if (reg.checkInTexto.isBlank()) "Debes realizar el check-in (llegada) para continuar." else null
+            1 -> if (reg.diagnostico.isBlank()) "El diagnóstico es obligatorio para continuar." else null
+            2 -> when {
+                reg.actividades.isEmpty() -> "Agrega al menos una actividad realizada."
+                reg.materiales.isEmpty() -> "Agrega al menos un material utilizado."
+                reg.fotosAntes.isEmpty() -> "Agrega al menos una foto de 'Antes'."
+                reg.fotosDespues.isEmpty() -> "Agrega al menos una foto de 'Después'."
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    fun avanzarPaso(reg: RegistroEjecucion) {
+        val actual = _uiState.value.paso
+        val error = validarPasoActual(reg, actual)
+        if (error != null) {
+            _uiState.update { it.copy(mensaje = error) }
+        } else if (actual < 3) {
+            _uiState.update { it.copy(paso = actual + 1) }
+        }
+    }
+
+    fun retrocederPaso() {
+        val actual = _uiState.value.paso
+        if (actual > 0) {
+            _uiState.update { it.copy(paso = actual - 1) }
+        }
+    }
+
+    fun intentarCambiarPaso(reg: RegistroEjecucion, nuevoPaso: Int) {
+        val actual = _uiState.value.paso
+        if (nuevoPaso <= actual) {
+            _uiState.update { it.copy(paso = nuevoPaso) }
+            return
+        }
+        for (p in 0 until nuevoPaso) {
+            val error = validarPasoActual(reg, p)
+            if (error != null) {
+                _uiState.update { it.copy(mensaje = error) }
+                return
+            }
+        }
+        _uiState.update { it.copy(paso = nuevoPaso) }
+    }
+
     fun consumirMensaje() = _uiState.update { it.copy(mensaje = null) }
 
     /**

@@ -1,15 +1,15 @@
-package com.example.acis.data
+package com.example.acis.data.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.acis.data.Perfil
 
 /**
- * Guarda la sesión (token) en el celular con SharedPreferences.
+ * Guarda la sesión (token) y la configuración de conexión en el celular con SharedPreferences.
  * Así el token sobrevive aunque se cierre la app y se puede usar en cada
  * petición como: Authorization: Bearer <token>.
  */
 object SessionStore {
-    private const val PREFS = "acis_sesion"
     private const val TOKEN = "token"
     private const val PERFIL = "perfil"
     private const val USUARIO_CORREO = "usuario_correo"
@@ -17,12 +17,12 @@ object SessionStore {
     private const val BASE_URL = "base_url"
 
     /** URL que usa la app si el usuario no configura otra. */
-    const val BASE_URL_DEFAULT = "http://10.0.2.2:8081/api/"
+    const val BASE_URL_DEFAULT = AppConfig.DEFAULT_BASE_URL
 
     private lateinit var prefs: SharedPreferences
 
     fun init(context: Context) {
-        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs = context.applicationContext.getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     val token: String?

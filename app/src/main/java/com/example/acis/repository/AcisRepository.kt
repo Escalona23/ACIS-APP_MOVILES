@@ -11,7 +11,7 @@ import com.example.acis.data.EstadoOt
 import com.example.acis.data.OrdenTrabajo
 import com.example.acis.data.Perfil
 import com.example.acis.data.Prioridad
-import com.example.acis.data.SessionStore
+import com.example.acis.data.config.SessionStore
 import com.example.acis.data.remote.ApiClient
 import com.example.acis.data.remote.AsignarRequest
 import com.example.acis.data.remote.CheckInRequest
@@ -130,8 +130,11 @@ class AcisRepository {
             val demo = DatosDemo.ordenes
                 .filter { it.tecnico == nombre }
 
-            // Combinar API y órdenes locales creadas en memoria (ej. nueva OT)
-            val combinadas = (listaApi + demo).distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            val combinadas = if (SessionStore.modoApi && autorizacion != null) {
+                listaApi.distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            } else {
+                demo.distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            }
             combinadas.forEach { ordenesApi[it.id] = it }
 
             val fuenteFinal = if (SessionStore.modoApi && autorizacion != null) {
@@ -168,7 +171,11 @@ class AcisRepository {
             }
 
             val demo = DatosDemo.ordenes.toList()
-            val combinadas = (listaApi + demo).distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            val combinadas = if (SessionStore.modoApi && autorizacion != null) {
+                listaApi.distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            } else {
+                demo.distinctBy { it.id }.sortedBy { it.estado == EstadoOt.CERRADA }
+            }
             combinadas.forEach { ordenesApi[it.id] = it }
 
             val fuenteFinal = if (SessionStore.modoApi && autorizacion != null) {
