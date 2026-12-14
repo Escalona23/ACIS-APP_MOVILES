@@ -1,5 +1,6 @@
 package com.example.acis.data.remote
 
+import com.example.acis.config.AppConfig
 import com.example.acis.data.Clima
 import com.example.acis.data.DiaAgenda
 import retrofit2.Retrofit
@@ -33,15 +34,15 @@ data class DailyForecast(
 interface OpenMeteoApiService {
     @GET("v1/forecast")
     suspend fun obtenerClima(
-        @Query("latitude") lat: Double = -33.4489,
-        @Query("longitude") lon: Double = -70.6693,
+        @Query("latitude") lat: Double = AppConfig.DEFAULT_LATITUDE,
+        @Query("longitude") lon: Double = AppConfig.DEFAULT_LONGITUDE,
         @Query("current_weather") currentWeather: Boolean = true
     ): OpenMeteoResponse
 
     @GET("v1/forecast")
     suspend fun obtenerPronosticoSemanal(
-        @Query("latitude") lat: Double = -33.4489,
-        @Query("longitude") lon: Double = -70.6693,
+        @Query("latitude") lat: Double = AppConfig.DEFAULT_LATITUDE,
+        @Query("longitude") lon: Double = AppConfig.DEFAULT_LONGITUDE,
         @Query("daily") daily: String = "weathercode,windspeed_10m_max",
         @Query("timezone") timezone: String = "auto"
     ): OpenMeteoDailyResponse
